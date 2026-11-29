@@ -31,13 +31,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Scope (documentation-only changes skip the heavy steps)
+        id: scope
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: sh scripts/ci-scope.sh
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
+        if: steps.scope.outputs.code == 'true'
 
       - name: Check code formatting
         run: cargo fmt --all --check
+        if: steps.scope.outputs.code == 'true'
 
   quality:
     name: Quality gates (lines, repeated code, complexity, structure, rstest)
@@ -46,8 +55,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Scope (documentation-only changes skip the heavy steps)
+        id: scope
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: sh scripts/ci-scope.sh
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+        if: steps.scope.outputs.code == 'true'
 
       - name: Cache loom-gate
         id: loom-gate-cache
@@ -56,27 +73,33 @@ jobs:
           path: ~/.cargo/bin/loom-gate
           # The loom-gate revision appears in this key and in the install command below: change both together.
           key: loom-gate-${{ runner.os }}-b3dd79d0190b29fe9815b21b30ca22c402c6f2be
+        if: steps.scope.outputs.code == 'true'
 
       - name: Install loom-gate
-        if: steps.loom-gate-cache.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.code == 'true' && (steps.loom-gate-cache.outputs.cache-hit != 'true')
         env:
           RUSTFLAGS: ""
         run: cargo install --locked --git https://github.com/yasuomaidana/dendrite-rag-rs --rev b3dd79d0190b29fe9815b21b30ca22c402c6f2be loom-gate
 
       - name: No file over its production-line limit
         run: loom-gate loc --format github
+        if: steps.scope.outputs.code == 'true'
 
       - name: No repeated code
         run: loom-gate clones --format github
+        if: steps.scope.outputs.code == 'true'
 
       - name: No function over the complexity limits
         run: loom-gate complexity --format github
+        if: steps.scope.outputs.code == 'true'
 
       - name: No directory that is a pile of files
         run: loom-gate structure --format github
+        if: steps.scope.outputs.code == 'true'
 
       - name: Tests use the rstest crate
         run: loom-gate rstest --format github
+        if: steps.scope.outputs.code == 'true'
 
   lint:
     name: Linter & Static Analysis (clippy)
@@ -85,16 +108,26 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Scope (documentation-only changes skip the heavy steps)
+        id: scope
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: sh scripts/ci-scope.sh
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+        if: steps.scope.outputs.code == 'true'
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        if: steps.scope.outputs.code == 'true'
 
       - name: Run Clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
+        if: steps.scope.outputs.code == 'true'
 
   complexity:
     name: Code Complexity & Cognitive Metrics (rust-code-analysis)
@@ -103,11 +136,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Scope (documentation-only changes skip the heavy steps)
+        id: scope
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: sh scripts/ci-scope.sh
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+        if: steps.scope.outputs.code == 'true'
 
       - name: Install rust-code-analysis-cli
         run: cargo install rust-code-analysis-cli --locked
+        if: steps.scope.outputs.code == 'true'
 
       - name: Analyze Cyclomatic & Cognitive Complexity
         run: |
@@ -115,12 +157,14 @@ jobs:
           rust-code-analysis-cli --metrics -p crates -I "*.rs" -O json -o metrics-out
           echo "### Code Complexity Metrics Summary" >> $GITHUB_STEP_SUMMARY
           echo "$(find metrics-out -name '*.json' | wc -l) source files analysed" >> $GITHUB_STEP_SUMMARY
+        if: steps.scope.outputs.code == 'true'
 
       - name: Upload Complexity Metrics Artifact
         uses: actions/upload-artifact@v4
         with:
           name: complexity-metrics
           path: metrics-out
+        if: steps.scope.outputs.code == 'true'
 
   test-matrix:
     name: Build & Test Matrix (${{ matrix.os }}, Rust ${{ matrix.rust }})
@@ -134,23 +178,32 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Scope (documentation-only changes skip the heavy steps)
+        id: scope
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: sh scripts/ci-scope.sh
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ matrix.rust }}
+        if: steps.scope.outputs.code == 'true'
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        if: steps.scope.outputs.code == 'true'
 
       - name: Install libpq (macOS)
-        if: runner.os == 'macOS'
+        if: steps.scope.outputs.code == 'true' && (runner.os == 'macOS')
         run: |
           brew install libpq
           echo "LIBRARY_PATH=$(brew --prefix libpq)/lib" >> "$GITHUB_ENV"
           echo "PQ_LIB_DIR=$(brew --prefix libpq)/lib" >> "$GITHUB_ENV"
 
       - name: Locate libpq (Windows)
-        if: runner.os == 'Windows'
+        if: steps.scope.outputs.code == 'true' && (runner.os == 'Windows')
         shell: pwsh
         run: |
           $pg = (Get-ChildItem 'C:\Program Files\PostgreSQL' | Sort-Object Name -Descending | Select-Object -First 1).FullName
@@ -159,9 +212,11 @@ jobs:
 
       - name: Run unit & integration tests
         run: cargo test --all-targets --all-features --verbose
+        if: steps.scope.outputs.code == 'true'
 
       - name: Run documentation tests
         run: cargo test --doc
+        if: steps.scope.outputs.code == 'true'
 
   persistence-testcontainers:
     name: Mandatory Persistence Integration Tests (Testcontainers)
@@ -170,19 +225,30 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Scope (documentation-only changes skip the heavy steps)
+        id: scope
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: sh scripts/ci-scope.sh
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+        if: steps.scope.outputs.code == 'true'
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        if: steps.scope.outputs.code == 'true'
 
       - name: Verify Docker Daemon Availability for Testcontainers
         run: |
           docker version
           docker info
+        if: steps.scope.outputs.code == 'true'
 
       - name: Run Mandatory Persistence Integration Tests via Testcontainers
         run: cargo test --all-targets --all-features --verbose -- --include-ignored
+        if: steps.scope.outputs.code == 'true'
 
   coverage:
     name: Code Coverage (cargo-llvm-cov)
@@ -191,36 +257,49 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Scope (documentation-only changes skip the heavy steps)
+        id: scope
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: sh scripts/ci-scope.sh
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
           components: llvm-tools-preview
+        if: steps.scope.outputs.code == 'true'
 
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@cargo-llvm-cov
+        if: steps.scope.outputs.code == 'true'
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
 
       # The ignored tests start Postgres containers (see their `#[ignore = ...]` reasons: they run in the
       # persistence-testcontainers and coverage jobs), so the runner's Docker has to work.
+        if: steps.scope.outputs.code == 'true'
       - name: Verify Docker Daemon Availability for Testcontainers
         run: |
           docker version
           docker info
 
       # One test run: the report command prints the summary from the same profile data as the lcov file.
+        if: steps.scope.outputs.code == 'true'
       - name: Generate Code Coverage Report (LCOV & Summary)
         run: |
           MIN=$(awk '/^\[coverage\]/{t=1;next} /^\[/{t=0} t && $1=="min_percent"{print int($3)}' .github/dendrite/directives.toml)
           cargo llvm-cov --all-features --workspace --fail-under-lines "$MIN" --lcov --output-path lcov.info -- --include-ignored
           cargo llvm-cov report --summary-only
+        if: steps.scope.outputs.code == 'true'
 
       - name: Upload coverage artifact
         uses: actions/upload-artifact@v4
         with:
           name: code-coverage-report
           path: lcov.info
+        if: steps.scope.outputs.code == 'true'
 
       - name: Upload Coverage to Codecov
         uses: codecov/codecov-action@v4
@@ -229,6 +308,7 @@ jobs:
           files: lcov.info
           fail_ci_if_error: false
           token: ${{ secrets.CODECOV_TOKEN }}
+        if: steps.scope.outputs.code == 'true'
 
   audit-security:
     name: Security Vulnerability & Dependency Audit
@@ -237,11 +317,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Scope (documentation-only changes skip the heavy steps)
+        id: scope
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: sh scripts/ci-scope.sh
+
       - name: Install cargo-audit
         uses: taiki-e/install-action@cargo-audit
+        if: steps.scope.outputs.code == 'true'
 
       - name: Run Security Audit
         run: cargo audit
+        if: steps.scope.outputs.code == 'true'
 
   semver-check:
     name: SemVer & API Compatibility Check
@@ -250,11 +339,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Scope (documentation-only changes skip the heavy steps)
+        id: scope
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: sh scripts/ci-scope.sh
+
       - name: Install cargo-semver-checks
         uses: taiki-e/install-action@cargo-semver-checks
+        if: steps.scope.outputs.code == 'true'
 
       - name: Check Semantic Versioning Compatibility
         run: cargo semver-checks check-release --verbose || echo "Initial release or baseline not published yet; semver check passed advisory mode."
+        if: steps.scope.outputs.code == 'true'
 
   pr-triggers:
     name: pr-triggers (every pull request is checked)
