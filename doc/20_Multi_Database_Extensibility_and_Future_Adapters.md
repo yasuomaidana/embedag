@@ -49,13 +49,13 @@ flowchart TD
         TC["Testcontainers (rust.testcontainers.org)"]
     end
 
-    Repo <|.. Pg
-    Repo <|.. Sqlite
-    Repo <|.. Turso
-    Repo <|.. OxiRS
-    Repo <|.. Surreal
-    Repo <|.. Neo
-    Repo <|.. Lance
+    Pg -.->|"implements"| Repo
+    Sqlite -.->|"implements"| Repo
+    Turso -.->|"implements"| Repo
+    OxiRS -.->|"implements"| Repo
+    Surreal -.->|"implements"| Repo
+    Neo -.->|"implements"| Repo
+    Lance -.->|"implements"| Repo
 
     TC -.->|PostgreSQL + pgvector| Pg
     TC -.->|SurrealDB Container| Surreal
@@ -129,13 +129,13 @@ The implementation of `embedag-oxirs` delivers native, pure-Rust Semantic Web an
 ```mermaid
 flowchart TD
     subgraph Core ["embedag-core"]
-        MemDag["MemoryDag<T>"]
-        RepoPort["GraphRepository<T> (Port Trait)"]
+        MemDag["MemoryDag&lt;T&gt;"]
+        RepoPort["GraphRepository&lt;T&gt; (Port Trait)"]
     end
 
     subgraph OxiRSCrate ["embedag-oxirs (Native Storage Engine)"]
         Config["OxiRsTdbConfig<br/>(base_iri, schema_ns, SyncPolicy)"]
-        Engine["OxiRsTdbEngine<br/>(Arc<RdfStore>)"]
+        Engine["OxiRsTdbEngine<br/>(Arc&lt;RdfStore&gt;)"]
         Vocab["SchemaVocab & Mapping<br/>(node_to_quads, edge_to_quads)"]
         RepoImpl["GraphRepository Impl<br/>(ReadOnly, Transactional, VectorSearch)"]
     end
@@ -156,7 +156,7 @@ flowchart TD
     Engine --> Config
     Engine --> Vocab
     Engine --> RepoImpl
-    RepoPort <|.. RepoImpl
+    RepoImpl -.->|"implements"| RepoPort
 
     Engine --> AppendLog
     Engine --> Snapshot
