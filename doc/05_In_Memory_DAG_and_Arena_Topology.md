@@ -36,7 +36,7 @@ flowchart TD
             EdgesArena["Edges Arena: Vec&lt;EdgePayload&gt;<br/>[ Edge 0 (E) | Edge 1 (E) | Edge 2 (E) | ... ]"]
         end
 
-        Map -->|O(1) Handle Lookup| NodesArena
+        Map -->|"O(1) Handle Lookup"| NodesArena
         NodesArena -.->|Directed Adjacency| EdgesArena
     end
 ```
