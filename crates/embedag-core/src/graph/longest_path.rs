@@ -374,7 +374,9 @@ where
         }
         for child in dag.inner().neighbors_directed(idx, Direction::Outgoing) {
             let slot = &mut last[child.index()];
-            if slot.is_none_or(|held| finishes_later((settled.finish, at), held, key)) {
+            if slot.is_none_or(|(finish, parent)| {
+                finishes_later((settled.finish, node.key()), (finish, key(parent)))
+            }) {
                 *slot = Some((settled.finish, at));
             }
         }
@@ -385,13 +387,9 @@ where
 
 /// Whether the parent `new` finishes after `held`, or at the same time and has the smaller key.
 ///
-/// Each is a finish and a position, and `key` gives the key at a position.
-fn finishes_later<'a, K: fmt::Display + 'a>(
-    new: (i64, usize),
-    held: (i64, usize),
-    key: impl Fn(usize) -> &'a K,
-) -> bool {
-    new.0 > held.0 || (new.0 == held.0 && key(new.1).to_string() < key(held.1).to_string())
+/// Each is a finish and a key.
+fn finishes_later<K: fmt::Display>(new: (i64, &K), held: (i64, &K)) -> bool {
+    new.0 > held.0 || (new.0 == held.0 && new.1.to_string() < held.1.to_string())
 }
 
 /// Checks the caller's placement of `node` and computes its finish.
