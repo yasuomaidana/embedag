@@ -39,8 +39,10 @@ Do not use `embedag-core` alone when you need database persistence (use [`embeda
   - `reverse_deps(&MemoryDag<T>, &T::Key) -> Result<Vec<T::Key>, DagError>`: Transitive downstream dependents affected by a change to `key`, in topological order.
   - `critical_path(&MemoryDag<T>, Fn(&T) -> u64) -> Result<(u64, Vec<T::Key>), DagError>`: Longest node-weighted path `(total_weight, path_keys)` via dynamic programming over topological order.
 - **Longest-path pass with slack (`longest_path`)**:
-  - `longest_path(&MemoryDag<T>, PathBounds, lower, duration) -> Result<LongestPath<T::Key>, PathError>`: Earliest and latest start and finish and signed slack per node, from a fixed `u64` duration and an optional `i64` lower bound per node.
+  - `longest_path(&MemoryDag<T>, PathBounds, lower, duration) -> Result<LongestPath<T::Key>, PathError>`: Earliest and latest start and finish and signed slack per node, from a fixed duration and an optional `i64` lower bound per node.
   - `longest_path_with(&MemoryDag<T>, PathBounds, lower, place)`: The same pass, where `place(node, earliest_start)` answers once per node with a `Placement`: `lasting(duration)`, `starting_at(start, duration)` or `finished_at(finish)`.
+  - A duration is a `u64` or `Weights { active, passive }`, whose sum is the duration.
+  - `LongestPath::critical_path() -> Option<CriticalPath<T::Key>>`: The chain of nodes that decides the latest finish, with its active total, its passive total, and the gap left by starts that were moved later.
 - **Merkle trees and structural diffs (`merkle`)**:
   - `MerkleNode::leaf(key, content)`, `MerkleNode::branch(key, children)`, and `MerkleNode::from_paths(root, files)`: Domain-separated BLAKE3 Merkle nodes (`"l"` prefix for leaves, `"b"` prefix for branches with children sorted by key).
   - `merkle::diff(&MerkleNode, &MerkleNode) -> Delta`: Computes `Delta { added, removed, changed }` leaf paths in O(changed subtrees), pruning identical hashes in O(1).

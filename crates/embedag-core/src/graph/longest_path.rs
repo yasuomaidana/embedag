@@ -6,9 +6,13 @@
 //! Both take O(V + E) steps after the sort, use checked integers, and do not recurse.
 //!
 //! [`longest_path`] takes one fixed duration per node. [`longest_path_with`] lets the caller decide
-//! each node's [`Placement`] once its earliest start is known.
+//! each node's [`Placement`] once its earliest start is known. Both accept a duration split into an
+//! active and a passive part, [`Weights`], and [`LongestPath::critical_path`] adds up each part along
+//! the chain of nodes that decides the latest finish.
 //!
-//! Traceability: `doc/24_Longest_Path_and_Graph_Surgery_Primitives.md` (`PATH-1`).
+//! Traceability: `doc/24_Longest_Path_and_Graph_Surgery_Primitives.md` (`PATH-1`, `PATH-2`).
+
+mod critical;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -22,6 +26,8 @@ use crate::dag::MemoryDag;
 use crate::resolve::topological_indices;
 use crate::traits::NodePayload;
 
+pub use critical::CriticalPath;
+
 /// Errors raised by the longest-path pass. Nodes are named by the display form of their keys.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[non_exhaustive]
@@ -33,7 +39,7 @@ pub enum PathError {
         keys: Vec<String>,
     },
 
-    /// A start, finish or slack does not fit in an `i64`.
+    /// A start, finish or slack does not fit in an `i64`, or a duration in a `u64`.
     #[error("the timing of node `{key}` overflows")]
     Overflow {
         /// The node whose value overflowed.
@@ -72,31 +78,59 @@ impl PathBounds {
     }
 }
 
+/// A duration split into an active and a passive part. The duration is their sum.
+///
+/// The split changes no start, finish or slack; [`LongestPath::critical_path`] reports it. A plain
+/// `u64` converts into weights that are all active.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Weights {
+    /// The active part.
+    pub active: u64,
+    /// The passive part.
+    pub passive: u64,
+}
+
+impl Weights {
+    /// Weights from an active and a passive part.
+    #[must_use]
+    pub const fn new(active: u64, passive: u64) -> Self {
+        Self { active, passive }
+    }
+}
+
+impl From<u64> for Weights {
+    fn from(active: u64) -> Self {
+        Self::new(active, 0)
+    }
+}
+
 /// Where the caller puts a node, given its earliest start. See [`longest_path_with`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Placement(Kind);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
-    Earliest { duration: u64 },
-    At { start: i64, duration: u64 },
+    Earliest { weights: Weights },
+    At { start: i64, weights: Weights },
     Finished { finish: i64 },
 }
 
 impl Placement {
-    /// The node starts at its earliest start and lasts `duration`.
+    /// The node starts at its earliest start and lasts `duration`: a `u64`, or [`Weights`].
     #[must_use]
-    pub const fn lasting(duration: u64) -> Self {
-        Self(Kind::Earliest { duration })
+    pub fn lasting(duration: impl Into<Weights>) -> Self {
+        let weights = duration.into();
+        Self(Kind::Earliest { weights })
     }
 
-    /// The node starts at `start` and lasts `duration`.
+    /// The node starts at `start` and lasts `duration`: a `u64`, or [`Weights`].
     ///
     /// `start` may be later than the earliest start, for example past a blocked window, but not
     /// before it.
     #[must_use]
-    pub const fn starting_at(start: i64, duration: u64) -> Self {
-        Self(Kind::At { start, duration })
+    pub fn starting_at(start: i64, duration: impl Into<Weights>) -> Self {
+        let weights = duration.into();
+        Self(Kind::At { start, weights })
     }
 
     /// The node has a fixed finish, whatever its predecessors, its lower bound and the start value.
@@ -115,6 +149,8 @@ impl Placement {
 pub struct TimingWindow {
     /// The duration the forward pass used; the backward pass reuses it.
     pub duration: u64,
+    /// The active and passive parts of `duration`.
+    pub weights: Weights,
     /// The earliest start, or the later start the caller chose.
     pub earliest_start: i64,
     /// The latest start that respects the upper bound.
@@ -150,6 +186,8 @@ impl<K> NodeTiming<K> {
 pub struct LongestPath<K: Eq + Hash> {
     nodes: Vec<NodeTiming<K>>,
     positions: HashMap<K, usize>,
+    /// For each of `nodes`, the position of the parent that decided its earliest start.
+    deciders: Vec<Option<usize>>,
 }
 
 impl<K: Eq + Hash + fmt::Debug> fmt::Debug for LongestPath<K> {
@@ -194,15 +232,16 @@ impl<K: Eq + Hash> LongestPath<K> {
 /// - backward: `lf(u) = min(upper, min ls(children))` and `ls(u) = lf(u) - duration(u)`;
 /// - `slack(u) = ls(u) - es(u)`.
 ///
-/// `duration` and `lower` are each called once per node.
+/// `duration` and `lower` are each called once per node. A duration is a `u64`, or [`Weights`] whose
+/// sum is `duration(u)`.
 ///
 /// The result does not depend on the order in which nodes and edges were inserted, provided that
 /// distinct keys have distinct [`Display`](std::fmt::Display) forms.
 ///
 /// # Errors
 /// - [`PathError::Cycle`] names one cycle if the graph has any.
-/// - [`PathError::Overflow`] if a value does not fit in an `i64`.
-pub fn longest_path<T, L, D>(
+/// - [`PathError::Overflow`] if a time does not fit in an `i64`, or a duration in a `u64`.
+pub fn longest_path<T, L, D, W>(
     dag: &MemoryDag<T>,
     bounds: PathBounds,
     lower: L,
@@ -211,7 +250,8 @@ pub fn longest_path<T, L, D>(
 where
     T: NodePayload,
     L: FnMut(&T) -> Option<i64>,
-    D: FnMut(&T) -> u64,
+    D: FnMut(&T) -> W,
+    W: Into<Weights>,
 {
     longest_path_with(dag, bounds, lower, |node, _| {
         Placement::lasting(duration(node))
@@ -282,14 +322,28 @@ where
         .enumerate()
         .map(|(at, node)| (node.key.clone(), at))
         .collect();
-    Ok(LongestPath { nodes, positions })
+    Ok(LongestPath {
+        nodes,
+        positions,
+        deciders: placed.iter().map(|settled| settled.decider).collect(),
+    })
 }
 
 /// What the forward pass settles for a node.
 struct Placed {
     finish: i64,
-    /// Start and duration, or `None` for a node with a fixed finish.
-    run: Option<(i64, u64)>,
+    /// `None` for a node with a fixed finish.
+    run: Option<Run>,
+    /// The position in the order of the parent that decided the earliest start, if one did.
+    decider: Option<usize>,
+}
+
+/// The start and duration of a node, and the parts of the duration.
+#[derive(Clone, Copy)]
+struct Run {
+    start: i64,
+    duration: u64,
+    weights: Weights,
 }
 
 /// The nodes of `order`, placed, in the same order.
@@ -305,21 +359,39 @@ where
     L: FnMut(&T) -> Option<i64>,
     P: FnMut(&T, i64) -> Placement,
 {
-    // By arena index: the largest finish among the parents visited so far.
-    let mut ready = vec![start; order.len()];
+    let key = |at: usize| dag.inner()[order[at]].key();
+    // By arena index: among the parents visited so far, the one that finishes last, and its finish.
+    let mut last: Vec<Option<(i64, usize)>> = vec![None; order.len()];
     let mut placed = Vec::with_capacity(order.len());
-    for &idx in order {
+    for (at, &idx) in order.iter().enumerate() {
         let node = &dag.inner()[idx];
-        let reached = ready[idx.index()];
-        let earliest = lower(node).map_or(reached, |bound| bound.max(reached));
-        let settled = settle(node, earliest, place(node, earliest))?;
+        let released = lower(node).map_or(start, |bound| bound.max(start));
+        let decider = last[idx.index()].filter(|&(finish, _)| finish >= released);
+        let earliest = decider.map_or(released, |(finish, _)| finish);
+        let mut settled = settle(node, earliest, place(node, earliest))?;
+        if settled.run.is_some() {
+            settled.decider = decider.map(|(_, parent)| parent);
+        }
         for child in dag.inner().neighbors_directed(idx, Direction::Outgoing) {
-            let slot = &mut ready[child.index()];
-            *slot = settled.finish.max(*slot);
+            let slot = &mut last[child.index()];
+            if slot.is_none_or(|held| finishes_later((settled.finish, at), held, key)) {
+                *slot = Some((settled.finish, at));
+            }
         }
         placed.push(settled);
     }
     Ok(placed)
+}
+
+/// Whether the parent `new` finishes after `held`, or at the same time and has the smaller key.
+///
+/// Each is a finish and a position, and `key` gives the key at a position.
+fn finishes_later<'a, K: fmt::Display + 'a>(
+    new: (i64, usize),
+    held: (i64, usize),
+    key: impl Fn(usize) -> &'a K,
+) -> bool {
+    new.0 > held.0 || (new.0 == held.0 && key(new.1).to_string() < key(held.1).to_string())
 }
 
 /// Checks the caller's placement of `node` and computes its finish.
@@ -328,10 +400,16 @@ fn settle<T: NodePayload>(
     earliest: i64,
     placement: Placement,
 ) -> Result<Placed, PathError> {
-    let (start, duration) = match placement.0 {
-        Kind::Finished { finish } => return Ok(Placed { finish, run: None }),
-        Kind::Earliest { duration } => (earliest, duration),
-        Kind::At { start, duration } => (start, duration),
+    let (start, weights) = match placement.0 {
+        Kind::Finished { finish } => {
+            return Ok(Placed {
+                finish,
+                run: None,
+                decider: None,
+            });
+        }
+        Kind::Earliest { weights } => (earliest, weights),
+        Kind::At { start, weights } => (start, weights),
     };
     if start < earliest {
         return Err(PathError::StartBeforeEarliest {
@@ -340,12 +418,21 @@ fn settle<T: NodePayload>(
             start,
         });
     }
+    let duration = weights
+        .active
+        .checked_add(weights.passive)
+        .ok_or_else(|| overflow(node))?;
     let finish = start
         .checked_add_unsigned(duration)
         .ok_or_else(|| overflow(node))?;
     Ok(Placed {
         finish,
-        run: Some((start, duration)),
+        run: Some(Run {
+            start,
+            duration,
+            weights,
+        }),
+        decider: None,
     })
 }
 
@@ -382,14 +469,15 @@ fn backward<T: NodePayload>(
 }
 
 /// The window of a node that must finish by `latest_finish`, or `None` on overflow.
-fn window((earliest_start, duration): (i64, u64), latest_finish: i64) -> Option<TimingWindow> {
-    let latest_start = latest_finish.checked_sub_unsigned(duration)?;
+fn window(run: Run, latest_finish: i64) -> Option<TimingWindow> {
+    let latest_start = latest_finish.checked_sub_unsigned(run.duration)?;
     Some(TimingWindow {
-        duration,
-        earliest_start,
+        duration: run.duration,
+        weights: run.weights,
+        earliest_start: run.start,
         latest_start,
         latest_finish,
-        slack: latest_start.checked_sub(earliest_start)?,
+        slack: latest_start.checked_sub(run.start)?,
     })
 }
 
@@ -443,10 +531,10 @@ mod tests {
     use crate::resolve::{critical_path, toposort};
 
     #[derive(Debug, Clone)]
-    struct Step {
-        id: usize,
-        duration: u64,
-        lower: Option<i64>,
+    pub(super) struct Step {
+        pub(super) id: usize,
+        pub(super) duration: u64,
+        pub(super) lower: Option<i64>,
     }
 
     impl NodePayload for Step {
@@ -465,25 +553,25 @@ mod tests {
         }
     }
 
-    type Dag = MemoryDag<Step>;
-    type Timing = LongestPath<usize>;
+    pub(super) type Dag = MemoryDag<Step>;
+    pub(super) type Timing = LongestPath<usize>;
 
     /// `(es, ef, ls, lf, slack)`
     type Row = (i64, i64, i64, i64, i64);
 
     /// Nodes `0..` as `(duration, lower bound)`, and edges between them.
     #[derive(Debug, Clone)]
-    struct Shape {
-        nodes: Vec<(u64, Option<i64>)>,
-        edges: Vec<(usize, usize)>,
+    pub(super) struct Shape {
+        pub(super) nodes: Vec<(u64, Option<i64>)>,
+        pub(super) edges: Vec<(usize, usize)>,
     }
 
     impl Shape {
-        fn dag(&self) -> Dag {
+        pub(super) fn dag(&self) -> Dag {
             self.dag_in_order(0..self.nodes.len(), &self.edges)
         }
 
-        fn dag_in_order(
+        pub(super) fn dag_in_order(
             &self,
             ids: impl IntoIterator<Item = usize>,
             edges: &[(usize, usize)],
@@ -505,7 +593,7 @@ mod tests {
         }
 
         /// Every path that starts at `from`, found by plain enumeration.
-        fn paths_from(&self, from: usize) -> Vec<Vec<usize>> {
+        pub(super) fn paths_from(&self, from: usize) -> Vec<Vec<usize>> {
             let mut found = vec![vec![from]];
             let mut at = 0;
             while at < found.len() {
@@ -518,7 +606,7 @@ mod tests {
             found
         }
 
-        fn length(&self, path: &[usize]) -> i64 {
+        pub(super) fn length(&self, path: &[usize]) -> i64 {
             path.iter().map(|&id| self.nodes[id].0 as i64).sum()
         }
 
@@ -548,7 +636,7 @@ mod tests {
         }
     }
 
-    fn fixed(dag: &Dag, bounds: PathBounds) -> Result<Timing, PathError> {
+    pub(super) fn fixed(dag: &Dag, bounds: PathBounds) -> Result<Timing, PathError> {
         longest_path(dag, bounds, |n| n.lower, |n| n.duration)
     }
 
@@ -571,7 +659,7 @@ mod tests {
     }
 
     /// Random DAGs of up to seven nodes: an edge always goes from a smaller to a larger id.
-    fn shapes() -> impl Strategy<Value = Shape> {
+    pub(super) fn shapes() -> impl Strategy<Value = Shape> {
         (1usize..=7).prop_flat_map(|count| {
             let pairs: Vec<(usize, usize)> = (0..count)
                 .flat_map(|child| (0..child).map(move |parent| (parent, child)))
@@ -586,14 +674,14 @@ mod tests {
         })
     }
 
-    fn any_bounds() -> impl Strategy<Value = PathBounds> {
+    pub(super) fn any_bounds() -> impl Strategy<Value = PathBounds> {
         (-10i64..10, -10i64..80).prop_map(|(start, upper)| PathBounds::new(start, upper))
     }
 
     /// Five nodes that converge on node 4: `0 -> 2 -> 4`, `0 -> 3 -> 4` and `1 -> 3`.
     /// Durations are 3, 2, 5, 4 and 1; node 1 has the lower bound 4.
     #[fixture]
-    fn converging() -> Shape {
+    pub(super) fn converging() -> Shape {
         Shape {
             nodes: vec![(3, None), (2, Some(4)), (5, None), (4, None), (1, None)],
             edges: vec![(0, 2), (0, 3), (1, 3), (2, 4), (3, 4)],

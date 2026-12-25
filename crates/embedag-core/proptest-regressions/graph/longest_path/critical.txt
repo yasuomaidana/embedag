@@ -1,0 +1,12 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 6ff0699977e0be39065d74d08396e80eba66bdaed8edb8fa37d3e52e8065cf8c # shrinks to shape = Shape { nodes: [(0, None), (0, Some(11))], edges: [(0, 1)] }, bounds = PathBounds { start: 0, upper: 0 }, passive = [0, 0, 0, 0, 0, 0, 0], choices = [(0, Some(11)), (1, None), (0, None), (0, None), (0, None), (0, None), (0, None)]
+cc 80184ae0d23d9ea0648cb8a11968c322677a602aab68bcc01c641caa9dea0911 # shrinks to shape = Shape { nodes: [(8, None), (5, None)], edges: [(0, 1)] }, longest = 2
+cc cd53eda9f67873b03695b9f43a88d2a4e8ca2f7469737b255b4855c6ec263ba0 # shrinks to shape = Shape { nodes: [(0, None), (1, None)], edges: [(0, 1)] }, bounds = PathBounds { start: 0, upper: 0 }, passive = [0, 0, 0, 0, 0, 0, 0]
+cc 3e608369300c9ec44cdb902af753ac698597a043b518db2bc9602183cc56b819 # shrinks to shape = Shape { nodes: [(3, Some(17)), (0, None), (1, None)], edges: [(0, 1), (0, 2), (1, 2)] }, bounds = PathBounds { start: 0, upper: 0 }, passive = [0, 0, 0, 0, 0, 0, 0]
+cc 48f8970105a4d043d687ec6b04dd7d19cd1c1446684973c4bfd3d06369ea385c # shrinks to shape = Shape { nodes: [(2, None), (10, None), (1, None)], edges: [(0, 2), (1, 2)] }, longest = 2
+cc c88784d985bb07e57454251310b03270f11c875917982b7066efc6df1ab8e7e8 # shrinks to shape = Shape { nodes: [(2, Some(15)), (6, Some(11))], edges: [] }, bounds = PathBounds { start: 0, upper: 0 }, passive = [0, 0, 0, 0, 0, 0, 0]

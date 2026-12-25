@@ -13,7 +13,7 @@
 //! Every module below is also reachable at the crate root.
 //! - [`dag`]: In-memory directed acyclic graph arena backed by `petgraph`.
 //! - [`dag_iter`]: Pull-based streaming traversal iterators.
-//! - [`longest_path`]: Longest-path pass with slack: earliest and latest start and finish of every node.
+//! - [`longest_path`]: Longest-path pass with slack and two weights per node: earliest and latest start and finish, and the critical path.
 //! - [`pagination`]: Topological degree pagination contracts and types for high-degree hubs.
 //! - [`encoder`]: Deterministic mathematical feature encoders for numbers, time, geography, and hybrid distances.
 //! - [`error`]: Typed domain and cycle errors.

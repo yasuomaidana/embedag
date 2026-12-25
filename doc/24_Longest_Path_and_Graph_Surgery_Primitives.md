@@ -2,12 +2,12 @@
 
 ## 1. Purpose
 
-This document specifies graph primitives for callers that need timing analysis over a directed acyclic graph and that modify the graph while it is in use: a longest-path pass with slack, two weights per node, subgraph replacement, range fingerprints for set reconciliation, and an optional capacity-token check. All are pure graph or set algorithms with no domain vocabulary. `PATH-1` is implemented in `embedag_core::longest_path` (EMBEDAG-125); the rest is a requirement with its acceptance criteria.
+This document specifies graph primitives for callers that need timing analysis over a directed acyclic graph and that modify the graph while it is in use: a longest-path pass with slack, two weights per node, subgraph replacement, range fingerprints for set reconciliation, and an optional capacity-token check. All are pure graph or set algorithms with no domain vocabulary. `PATH-1` (EMBEDAG-125) and `PATH-2` (EMBEDAG-126) are implemented in `embedag_core::longest_path`; the rest is a requirement with its acceptance criteria.
 
 ## 2. Assessment of the Current Implementation
 
 1. `embedag-core` offers `MemoryDag`, cycle detection (`graph/scc.rs`), and dependency resolution (`graph/resolve.rs`). There was no forward/backward longest-path pass and no slack before `PATH-1`.
-2. Node weights, where used, are single values. A consumer that distinguishes two components of a node's weight must keep a parallel structure.
+2. Before `PATH-2`, node weights were single values, and a consumer that distinguished two components of a node's weight had to keep a parallel structure.
 3. There is no operation that replaces a connected set of nodes with another subgraph while preserving the edges entering and leaving the set.
 4. `change/merkle.rs` builds a tree from paths and diffs two trees. It rebuilds on every change and cannot fingerprint a range of an ordered set, which range-based reconciliation between two replicas needs. (Incremental updates are already requested in document 23.)
 5. No primitive models bounded tokens on ordered pairs of node classes.
@@ -45,7 +45,7 @@ Iteration order within a topological level must be deterministic (by node key). 
 
 **Implementation:** `longest_path(&dag, PathBounds::new(start, upper), lower, duration)` in `embedag_core::longest_path`, also exported from `embedag::dag`.
 
-- Durations are `u64`. Times and slack are `i64`, because a latest start can lie before the start value. All arithmetic is checked: a value that does not fit is `PathError::Overflow`, which names the node.
+- Durations are `u64`, or two `u64` parts (see `PATH-2`). Times and slack are `i64`, because a latest start can lie before the start value. All arithmetic is checked: a value that does not fit is `PathError::Overflow`, which names the node.
 - The result, `LongestPath`, lists the nodes in the order of `toposort` and finds one by key. `latest_finish()` and `min_slack()` summarise it.
 - `PathError::Cycle` lists the keys of one cycle in edge order, starting at its smallest key. The choice does not depend on insertion order.
 - Neither pass recurses, and neither does the search for the cycle, so the depth of the graph is not limited by the stack.
@@ -77,6 +77,39 @@ Iteration order within a topological level must be deterministic (by node key). 
 **Request:** Each node may expose `(active, passive)`; duration is their sum. The pass additionally returns one longest path and the sums of active and passive weights along it.
 
 **Acceptance criteria:** active + passive along the returned path equals the path length; with all passive weights zero, results equal PATH-1.
+
+**Implementation:** wherever the pass takes a duration (`longest_path`, `Placement::lasting`, `Placement::starting_at`) it accepts a `u64` or `Weights { active, passive }`. A `u64` is all active. The duration is the checked sum of the two parts; `TimingWindow` returns both the sum and the parts. The split changes no start, finish or slack.
+
+`LongestPath::critical_path()` returns a `CriticalPath`: `keys` in path order, `start`, `finish`, the totals `active` and `passive`, and `gap`. It is `None` for an empty graph. It is computed when asked for, in O(V log V).
+
+#### Which path is returned
+
+- The path ends at the node with the latest finish (`latest_finish()`).
+- The node before `u` is the predecessor that decided `es(u)`: the one with the largest `ef`, provided that it is at least `max(start, lower(u))`.
+- The path starts at the first node that no predecessor decided: a node released by the start value or by a lower bound, or a node with a fixed finish.
+
+With no lower bounds, no fixed finishes and no start moved later, this is a path with the largest total duration, and the same one that `resolve::critical_path` returns. Otherwise a path with a larger total duration may exist, but it does not decide the latest finish.
+
+Ties are broken as in `resolve::critical_path`, by the `Display` form of the keys: between predecessors, the smallest key; between end nodes, the smallest list of keys, where a path comes before those that continue it. A predecessor that finishes exactly at the start value or lower bound of its successor counts as deciding it.
+
+#### Path length and gaps
+
+The path length is the time that the nodes of the path take: `length() = finish - start - gap`. Two equations always hold:
+
+- `active + passive = length()`;
+- `active + passive + gap = finish - start`.
+
+| Case | Effect on the path |
+|---|---|
+| Only `lasting(d)`, or `longest_path` | `gap = 0`, so `active + passive = finish - start` |
+| A lower bound later than every predecessor's finish | The path starts at that node. The wait before it is not on the path and not in `gap` |
+| `starting_at(s, d)` with `s` later than `es` | The path continues through the predecessor that decided `es`, and `s - es` is added to `gap`. For the first node of the path there is no predecessor: `start` is `s`, and nothing is added |
+| `finished_at(f)` decides a successor | The path starts at the fixed node, with `start = f`. The node adds no weight, because its own start is unknown |
+| `finished_at(f)` is the latest finish | The path is that node alone, with `start = finish = f` and length 0 |
+
+To count skipped time as passive rather than as a gap, include it in the passive weight instead of moving the start.
+
+The totals cannot overflow: the nodes of a path do not overlap in time, so no sum exceeds `finish - start`, which fits in a `u64`. A node whose two parts do not add up within a `u64` is `PathError::Overflow`.
 
 ### SURG-1: Subgraph replacement
 
