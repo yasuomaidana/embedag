@@ -188,7 +188,9 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: ${{ matrix.rust }}
+          # surrealdb-diskann 0.61.0 does not compile on Rust 1.102 beta, so beta stays at the last 1.101 beta
+          # (1.101.0-beta.7). Go back to `matrix.rust` when a release of it compiles (EMBEDAG-131).
+          toolchain: ${{ matrix.rust == 'beta' && 'beta-2026-12-18' || matrix.rust }}
         if: steps.scope.outputs.code == 'true'
 
       - name: Rust Cache
