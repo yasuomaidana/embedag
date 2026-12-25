@@ -11,7 +11,7 @@ Use `embedag-llm` when you need to:
 - Resolve incoming raw strings against known entities using the 3-tier `WaterfallPipeline` (Tier 1 exact normalized `AliasStore` lookup -> Tier 2 dense cosine similarity threshold -> Tier 3 `LlmProvider` constrained inference).
 - Synthesize semantic parent-child or equivalence relationships (`SemanticDeltaSynthesizer`) or preview the structural diff a directive would produce against a `MemoryDag` (`ChangesetDiffEngine`).
 
-Do not use `embedag-llm` expecting out-of-the-box remote HTTP calls to OpenAI/Anthropic or full neural weight loading in v0.1.0; see the implementation status notes below.
+Do not use `embedag-llm` expecting out-of-the-box remote HTTP calls to OpenAI/Anthropic or full neural weight loading yet; see the implementation status notes below.
 
 ### Implemented vs. planned capabilities
 

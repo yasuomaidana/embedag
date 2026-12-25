@@ -2,7 +2,7 @@
 
 Deterministic building blocks for graph-aware retrieval in Rust: an in-memory DAG with cycle guards, feature encoders for mixed modalities, constrained LLM extraction, relational and graph-database persistence, and a two-stage hybrid Graph-RAG engine. Everything that decides something is deterministic and testable; the LLM only fills in what a schema allows.
 
-Version 0.1.0. Milestones 1 to 8 are complete. Milestone 9 (dependency resolution and code-graph APIs) is partly done and Milestone 10 (text embeddings, vector search, classification) is specified only: see [DEV_STATUS.md](DEV_STATUS.md) and [CHANGELOG.md](CHANGELOG.md) for exactly what is and is not there.
+Version 0.2.1. Milestones 1 to 8 are complete. Milestone 9 (dependency resolution and code-graph APIs) is partly done and Milestone 10 (text embeddings, vector search, classification) is specified only: see [DEV_STATUS.md](DEV_STATUS.md) and [CHANGELOG.md](CHANGELOG.md) for exactly what is and is not there.
 
 ## Crates
 
@@ -22,7 +22,7 @@ Version 0.1.0. Milestones 1 to 8 are complete. Milestone 9 (dependency resolutio
 
 ```toml
 # a slim dependency: only the DAG algorithms and the AST matcher
-embedag = { version = "0.2.0", default-features = false, features = ["core", "matcher"] }
+embedag = { version = "0.2.1", default-features = false, features = ["core", "matcher"] }
 ```
 
 Features of the `embedag` facade: `core`, `matcher`, `derive`, `llm`, `diesel`, `turso`, `turso-async`, `rag`, `oxirs-tdb`, `surrealdb`, `neo4j`; `full` (the default) turns all of them on.
