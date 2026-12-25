@@ -3,6 +3,8 @@
 //! Traceability: `doc/05_In_Memory_DAG_and_Arena_Topology.md` and
 //! `doc/13_Topological_Cycle_Detection_and_Guards.md`.
 
+mod surgery;
+
 use std::collections::HashMap;
 
 pub use petgraph::Direction;
@@ -17,6 +19,7 @@ use crate::traits::NodePayload;
 
 pub use crate::dag_iter::{AncestorsIter, DescendantsIter, TraversalIter};
 pub use crate::pagination::{NeighborPage, NeighborPageRequest};
+pub use surgery::{BoundaryMap, SubgraphSpec, SurgeryError};
 
 /// In-memory DAG arena with secondary O(1) hash index for fast key-based lookups.
 ///

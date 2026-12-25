@@ -4,6 +4,25 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-25
+
+### Added
+- `embedag-core`: module `longest_path`, a longest-path pass with slack (EMBEDAG-125, EMBEDAG-126).
+  - `longest_path` takes a duration per node, an optional lower bound per node, and a start value and an upper bound (`PathBounds`). It returns a `LongestPath` with the earliest and latest start and finish and the slack of each node (`NodeTiming`, `TimingWindow`).
+  - `longest_path_with` calls the caller once per node with the earliest start, and the answer is a `Placement`: `lasting` a duration, `starting_at` a later start, or `finished_at` a fixed finish. A node with a fixed finish has no slack and does not limit its predecessors.
+  - A duration is a `u64` or `Weights { active, passive }`, whose sum is the duration. `LongestPath::critical_path` returns a `CriticalPath`: the chain of nodes that decides the latest finish, with its active and passive totals and the gap left by starts that were moved later.
+  - Arithmetic is on checked integers. A cycle, an overflow, or a start before the earliest start is a `PathError`.
+- `embedag-core`: `MemoryDag::replace_subgraph` replaces a set of nodes with another subgraph (`SubgraphSpec`) in one step (EMBEDAG-127). Two `BoundaryMap`s say where to attach each edge that enters or leaves the set. An edge keeps its payload, and can be copied to several nodes or dropped. The result is checked, cycles included, before the graph changes: on a `SurgeryError` the graph is as it was. On success, every `NodeIndex` and `EdgeIndex` from before the call is invalid.
+- `embedag`: `embedag::dag` exports all of the above.
+
+### Changed
+- CI: a pull request that only changes documentation skips the heavy steps; `scripts/ci-scope.sh` decides (#18).
+- Documentation: the Mermaid diagrams in `doc/05` and `doc/20` render (#21).
+
+### Security
+- `Cargo.lock`: `serde_json` 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650, RUSTSEC-2026-0659), `ecdsa` 0.17.1 (RUSTSEC-2026-0675) and `ammonia` 4.2.7 (RUSTSEC-2026-0716). The version requirements in the manifests are unchanged, so a project that depends on embedag updates its own lockfile (EMBEDAG-124).
+- `.cargo/audit.toml` ignores RUSTSEC-2026-0620 in `curve25519-dalek` 4.1.3, because `oxitls` 0.2, a dependency of `oxirs-core`, allows no fixed version (#19).
+
 ## [0.2.0] - 2026-11-23
 
 ### Removed

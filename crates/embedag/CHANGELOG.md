@@ -4,6 +4,13 @@ All notable changes to this crate are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-25
+
+### Added
+- `embedag::dag` exports the additions of `embedag-core` 0.2.1:
+  - the longest-path pass: `longest_path`, `longest_path_with`, `PathBounds`, `Placement`, `Weights`, `LongestPath`, `NodeTiming`, `TimingWindow`, `CriticalPath` and `PathError` (EMBEDAG-125, EMBEDAG-126);
+  - subgraph replacement with `MemoryDag::replace_subgraph`: `SubgraphSpec`, `BoundaryMap` and `SurgeryError` (EMBEDAG-127).
+
 ## [0.2.0] - 2026-11-23
 
 ### Changed
