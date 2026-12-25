@@ -53,35 +53,6 @@ dendrite session checkpoint [--worktree dir] [--decision "..."]... [--next "DEN-
 ```
 
 ## Synapses
-This project belongs to the synapses below. Its peers are other repositories it depends on or is used by; ask a peer for a feature instead of editing its code.
+This project belongs to one or more synapses (groups of repositories it depends on or is used by). The member lists name private repositories, so they are **not** tracked: they live in the git-ignored `AGENTS.local.md` (loaded through `CLAUDE.local.md`), and `dendrite synapse inspect <id>` prints them from the local manifests. Never write a peer's name into a tracked file, a commit message, a PR or an issue; `scripts/check-private-refs.sh` enforces it.
 
-### dendrite-ecosystem (you are `embedag`)
-- **control** (consumer) - Plane project DEN
-- **core-rs** (producer) - Plane project DCORE
-- **git-rs** (producer) - Plane project DGIT
-- **mcp-hub** (peer) - Plane project DMCP
-- **plane-rs** (producer) - Plane project DPLANE
-- **rag-rs** (producer) - Plane project DRAG
-
-### kakebo (you are `embedag`)
-- **arbor** (producer) - Plane project ARBOR
-- **chobo** (producer) - Plane project CHOBO
-- **data-model** (producer) - Plane project KAKEBODM
-- **docula** (consumer) - Plane project DOCULA
-- **fair-split** (producer) - Plane project FAIRSPLIT
-- **kakebo** (consumer) - Plane project KAKEBO
-- **oxipix** (peer) - Plane project OXI
-
-### karyo (you are `embedag`)
-- **arbor** (producer) - Plane project ARBOR
-- **chobo** (producer) - Plane project CHOBO
-- **docula** (producer) - Plane project DOCULA
-- **fair-split** (producer) - Plane project FAIRSPLIT
-- **karyo** (consumer) - Plane project KARYO
-- **oxipix** (producer) - Plane project OXI
-
-To ask a peer for a feature, file a ticket in its Plane project:
-```bash
-dendrite chronos request <peer-alias> --name "..." --desc "goal and acceptance criteria" [--synapse <id>] [--from <TICKET>]
-```
-A peer that is in several synapses with this project needs `--synapse`, which records where the request came from; the peer works through them with `dendrite chronos next --synapse <id>`.
+Ask a peer for a feature instead of editing its code: file a ticket in its Plane project with `dendrite chronos request <peer-alias> --name "..." --desc "goal and acceptance criteria" [--synapse <id>] [--from <TICKET>]`. A peer that is in several synapses with this project needs `--synapse`; the peer works through them with `dendrite chronos next --synapse <id>`.
