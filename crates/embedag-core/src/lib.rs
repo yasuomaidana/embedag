@@ -11,7 +11,7 @@
 //!
 //! # Modules
 //! Every module below is also reachable at the crate root.
-//! - [`dag`]: In-memory directed acyclic graph arena backed by `petgraph`.
+//! - [`dag`]: In-memory directed acyclic graph arena backed by `petgraph`, with atomic subgraph replacement.
 //! - [`dag_iter`]: Pull-based streaming traversal iterators.
 //! - [`longest_path`]: Longest-path pass with slack and two weights per node: earliest and latest start and finish, and the critical path.
 //! - [`pagination`]: Topological degree pagination contracts and types for high-degree hubs.

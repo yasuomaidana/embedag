@@ -490,7 +490,7 @@ fn overflow<T: NodePayload>(node: &T) -> PathError {
 /// `unsorted` holds the nodes a topological sweep could not reach, so each has a parent in it, and a
 /// walk from parent to parent must come back to a node it has seen. Always taking the smallest key
 /// makes the choice independent of insertion order.
-fn one_cycle<T: NodePayload>(dag: &MemoryDag<T>, unsorted: &[NodeIndex]) -> Vec<String> {
+pub(crate) fn one_cycle<T: NodePayload>(dag: &MemoryDag<T>, unsorted: &[NodeIndex]) -> Vec<String> {
     let labels: HashMap<NodeIndex, String> = unsorted
         .iter()
         .map(|&idx| (idx, dag.inner()[idx].key().to_string()))

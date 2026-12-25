@@ -29,6 +29,7 @@ Do not use `embedag-core` alone when you need database persistence (use [`embeda
   - `DagError`: Error enum covering `CycleDetected`, `InvalidConfidence`, `NodeNotFound`, `DuplicateNodeKey`, `EncodingError`, and `StorageError`.
 - **In-memory DAG and typestate mutations (`dag`, `mutation`, `dag_iter`, `pagination`)**:
   - `MemoryDag<T>`: Arena-backed graph over `petgraph::stable_graph::StableDiGraph<T, EdgePayload>` with `upsert_node`, `add_edge_by_keys`, `remove_edge_by_keys`, `parents_of`, `children_of`, `transitive_ancestors`, `transitive_descendants`, `iter_ancestors`, `iter_descendants`, `parents_paginated`, `children_paginated`, `find_cycles`, and `validate_acyclic`.
+  - `MemoryDag::replace_subgraph(&[T::Key], SubgraphSpec<T>, &BoundaryMap<T::Key>, &BoundaryMap<T::Key>) -> Result<(), SurgeryError>`: Swaps a set of nodes for another subgraph. The two maps attach the edges that enter and leave the set, each with its payload. All or nothing: the result is checked, cycles included, before the graph changes.
   - `MutationPlan<T, State>`: Typestate builder (`Unverified` -> `CycleValidated` -> `Committed`) with `validate_cycles`, `validate_cycles_differential`, and `apply`.
 - **Strongly connected components (`scc`)**:
   - `strongly_connected_components(node_count, &[(usize, usize)])`: iterative Tarjan over an index graph that may contain cycles.
@@ -125,5 +126,5 @@ cargo test -p embedag-core --all-features
 - [`doc/13_Topological_Cycle_Detection_and_Guards.md`](https://github.com/yasuomaidana/embedag/blob/main/doc/13_Topological_Cycle_Detection_and_Guards.md) — Typestate mutation plans, Tarjan SCC, and differential reverse-BFS cycle validation.
 - [`doc/21_Heavy_Graph_Handling_and_Topological_Pagination.md`](https://github.com/yasuomaidana/embedag/blob/main/doc/21_Heavy_Graph_Handling_and_Topological_Pagination.md) — Lazy iterators, paginated neighbors, and bounded BFS.
 - [`doc/22_Dependency_Resolution_and_Merkle_Delta_API.md`](https://github.com/yasuomaidana/embedag/blob/main/doc/22_Dependency_Resolution_and_Merkle_Delta_API.md) — `resolve` and `merkle` modules.
-- [`doc/24_Longest_Path_and_Graph_Surgery_Primitives.md`](https://github.com/yasuomaidana/embedag/blob/main/doc/24_Longest_Path_and_Graph_Surgery_Primitives.md) — `longest_path` module and planned graph primitives.
+- [`doc/24_Longest_Path_and_Graph_Surgery_Primitives.md`](https://github.com/yasuomaidana/embedag/blob/main/doc/24_Longest_Path_and_Graph_Surgery_Primitives.md) — `longest_path` module, `MemoryDag::replace_subgraph` and planned graph primitives.
 - [`doc/23_Text_Embeddings_Vector_Search_and_Classification_Primitives.md`](https://github.com/yasuomaidana/embedag/blob/main/doc/23_Text_Embeddings_Vector_Search_and_Classification_Primitives.md) — Planned `Embedder` trait and incremental Merkle extensions.

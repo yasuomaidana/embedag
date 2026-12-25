@@ -7,6 +7,7 @@ All notable changes to this crate are documented here. The format follows [Keep 
 ### Added
 - Module `longest_path`, a longest-path pass with slack. `longest_path` takes a fixed duration per node, an optional lower bound per node, a start value and an upper bound, and returns the earliest and latest start and finish and the slack of every node. `longest_path_with` lets the caller compute each duration from the earliest start, move a start later, or fix a finish. Integer arithmetic only: a cycle or an overflow is a `PathError`. (EMBEDAG-125).
 - Two weights per node on the longest-path pass. A duration is a `u64` or `Weights { active, passive }`, and `LongestPath::critical_path` returns the chain of nodes that decides the latest finish with its active and passive totals and the gap left by starts that were moved later. (EMBEDAG-126).
+- `MemoryDag::replace_subgraph` replaces a set of nodes with another subgraph in one step. Two `BoundaryMap`s say where the edges that enter and leave the set are attached, and the edges keep their payloads. The call checks the result, including that it has no cycle, and on a `SurgeryError` the graph is unchanged (EMBEDAG-127).
 
 ## [0.2.0] - 2026-11-23
 
