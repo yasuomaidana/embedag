@@ -2,11 +2,11 @@
 
 ## 1. Purpose
 
-This document specifies graph primitives for callers that need timing analysis over a directed acyclic graph and that modify the graph while it is in use: a longest-path pass with slack, two weights per node, subgraph replacement, range fingerprints for set reconciliation, and an optional capacity-token check. All are pure graph or set algorithms with no domain vocabulary. No tickets exist yet; this is the requirement and its acceptance criteria.
+This document specifies graph primitives for callers that need timing analysis over a directed acyclic graph and that modify the graph while it is in use: a longest-path pass with slack, two weights per node, subgraph replacement, range fingerprints for set reconciliation, and an optional capacity-token check. All are pure graph or set algorithms with no domain vocabulary. `PATH-1` is implemented in `embedag_core::longest_path` (EMBEDAG-125); the rest is a requirement with its acceptance criteria.
 
 ## 2. Assessment of the Current Implementation
 
-1. `embedag-core` offers `MemoryDag`, cycle detection (`graph/scc.rs`), and dependency resolution (`graph/resolve.rs`). There is no forward/backward longest-path pass and no slack.
+1. `embedag-core` offers `MemoryDag`, cycle detection (`graph/scc.rs`), and dependency resolution (`graph/resolve.rs`). There was no forward/backward longest-path pass and no slack before `PATH-1`.
 2. Node weights, where used, are single values. A consumer that distinguishes two components of a node's weight must keep a parallel structure.
 3. There is no operation that replaces a connected set of nodes with another subgraph while preserving the edges entering and leaving the set.
 4. `change/merkle.rs` builds a tree from paths and diffs two trees. It rebuilds on every change and cannot fingerprint a range of an ordered set, which range-based reconciliation between two replicas needs. (Incremental updates are already requested in document 23.)
@@ -42,6 +42,35 @@ Iteration order within a topological level must be deterministic (by node key). 
 - For random DAGs: `ef` is monotone in any duration; minimum slack is non-negative iff the latest `ef` is at or below the upper bound.
 - Two runs on equal inputs produce identical outputs, independent of insertion order.
 - No floating point.
+
+**Implementation:** `longest_path(&dag, PathBounds::new(start, upper), lower, duration)` in `embedag_core::longest_path`, also exported from `embedag::dag`.
+
+- Durations are `u64`. Times and slack are `i64`, because a latest start can lie before the start value. All arithmetic is checked: a value that does not fit is `PathError::Overflow`, which names the node.
+- The result, `LongestPath`, lists the nodes in the order of `toposort` and finds one by key. `latest_finish()` and `min_slack()` summarise it.
+- `PathError::Cycle` lists the keys of one cycle in edge order, starting at its smallest key. The choice does not depend on insertion order.
+- Neither pass recurses, and neither does the search for the cycle, so the depth of the graph is not limited by the stack.
+- Determinism relies on distinct keys having distinct `Display` forms, as in `toposort`.
+
+#### Durations that depend on the earliest start
+
+`longest_path_with(&dag, bounds, lower, place)` asks the caller to place each node. `place(node, es)` receives the node and `es = max(start, lower(u), max ef(pred))`, and answers with a `Placement`:
+
+| Placement | Start | Finish | Backward pass |
+|---|---|---|---|
+| `lasting(d)` | `es` | `es + d` | as above, with `d` |
+| `starting_at(s, d)` | `s`, not before `es` | `s + d` | as above, with `d`; `slack = ls - s` |
+| `finished_at(f)` | none | `f` | skipped: no latest times, no slack, no limit on its predecessors |
+
+- `place` is called exactly once per node, in the forward pass and in topological order. The backward pass reuses `d` and never asks again. Slack is therefore measured with the duration that was right at the earliest start; it does not say what the duration would be at the latest start.
+- `starting_at` moves a node later, for example past a blocked window. The time it skips counts as slack of its predecessors. To make it count as occupied time instead, include it in the duration. A start before `es` is `PathError::StartBeforeEarliest`.
+- `finished_at` ignores the predecessors, the lower bound and the start value. Its finish may lie before `es` or beyond the upper bound; it feeds the successors and counts in `latest_finish()`, but not in `min_slack()`.
+- With constant durations, `lasting(d)` gives the result of `longest_path`. The monotonicity criterion applies to fixed durations only: a duration that shrinks as the start grows can make a finish earlier.
+- For any placement, the minimum slack is non-negative if and only if every node without a fixed finish finishes at or before the upper bound.
+
+**Additional acceptance criteria:**
+- The caller can compute a duration from the node and its earliest start; it is evaluated once per node, and the backward pass reuses it.
+- The caller can move a start later than the earliest start, and can give a node a fixed finish that only feeds its successors and has no slack.
+- A constant duration gives the same result as the fixed form.
 
 ### PATH-2: Active and passive weights
 

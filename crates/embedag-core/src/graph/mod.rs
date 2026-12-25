@@ -2,6 +2,7 @@
 
 pub mod dag;
 pub mod dag_iter;
+pub mod longest_path;
 pub mod pagination;
 pub mod resolve;
 pub mod scc;

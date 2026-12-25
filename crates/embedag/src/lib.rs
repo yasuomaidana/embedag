@@ -44,6 +44,10 @@ pub use embedag_core as core;
 pub mod dag {
     pub use embedag_core::dag::*;
     pub use embedag_core::error::DagError;
+    pub use embedag_core::longest_path::{
+        LongestPath, NodeTiming, PathBounds, PathError, Placement, TimingWindow, longest_path,
+        longest_path_with,
+    };
     pub use embedag_core::resolve::{critical_path, levels, reverse_deps, toposort};
     pub use embedag_core::scc::{Condensation, condense, strongly_connected_components};
     /// Content-addressed Merkle trees for change detection.

@@ -38,6 +38,9 @@ Do not use `embedag-core` alone when you need database persistence (use [`embeda
   - `levels(&MemoryDag<T>) -> Result<Vec<Vec<T::Key>>, DagError>`: Groups nodes into parallel execution waves where wave `0` has in-degree `0`.
   - `reverse_deps(&MemoryDag<T>, &T::Key) -> Result<Vec<T::Key>, DagError>`: Transitive downstream dependents affected by a change to `key`, in topological order.
   - `critical_path(&MemoryDag<T>, Fn(&T) -> u64) -> Result<(u64, Vec<T::Key>), DagError>`: Longest node-weighted path `(total_weight, path_keys)` via dynamic programming over topological order.
+- **Longest-path pass with slack (`longest_path`)**:
+  - `longest_path(&MemoryDag<T>, PathBounds, lower, duration) -> Result<LongestPath<T::Key>, PathError>`: Earliest and latest start and finish and signed slack per node, from a fixed `u64` duration and an optional `i64` lower bound per node.
+  - `longest_path_with(&MemoryDag<T>, PathBounds, lower, place)`: The same pass, where `place(node, earliest_start)` answers once per node with a `Placement`: `lasting(duration)`, `starting_at(start, duration)` or `finished_at(finish)`.
 - **Merkle trees and structural diffs (`merkle`)**:
   - `MerkleNode::leaf(key, content)`, `MerkleNode::branch(key, children)`, and `MerkleNode::from_paths(root, files)`: Domain-separated BLAKE3 Merkle nodes (`"l"` prefix for leaves, `"b"` prefix for branches with children sorted by key).
   - `merkle::diff(&MerkleNode, &MerkleNode) -> Delta`: Computes `Delta { added, removed, changed }` leaf paths in O(changed subtrees), pruning identical hashes in O(1).
@@ -120,4 +123,5 @@ cargo test -p embedag-core --all-features
 - [`doc/13_Topological_Cycle_Detection_and_Guards.md`](https://github.com/yasuomaidana/embedag/blob/main/doc/13_Topological_Cycle_Detection_and_Guards.md) — Typestate mutation plans, Tarjan SCC, and differential reverse-BFS cycle validation.
 - [`doc/21_Heavy_Graph_Handling_and_Topological_Pagination.md`](https://github.com/yasuomaidana/embedag/blob/main/doc/21_Heavy_Graph_Handling_and_Topological_Pagination.md) — Lazy iterators, paginated neighbors, and bounded BFS.
 - [`doc/22_Dependency_Resolution_and_Merkle_Delta_API.md`](https://github.com/yasuomaidana/embedag/blob/main/doc/22_Dependency_Resolution_and_Merkle_Delta_API.md) — `resolve` and `merkle` modules.
+- [`doc/24_Longest_Path_and_Graph_Surgery_Primitives.md`](https://github.com/yasuomaidana/embedag/blob/main/doc/24_Longest_Path_and_Graph_Surgery_Primitives.md) — `longest_path` module and planned graph primitives.
 - [`doc/23_Text_Embeddings_Vector_Search_and_Classification_Primitives.md`](https://github.com/yasuomaidana/embedag/blob/main/doc/23_Text_Embeddings_Vector_Search_and_Classification_Primitives.md) — Planned `Embedder` trait and incremental Merkle extensions.

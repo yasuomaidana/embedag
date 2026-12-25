@@ -4,6 +4,9 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+- `embedag-core`: module `longest_path`, a longest-path pass with slack. `longest_path` takes a fixed duration per node, an optional lower bound per node, a start value and an upper bound, and returns the earliest and latest start and finish and the slack of every node. `longest_path_with` lets the caller compute each duration from the earliest start, move a start later, or fix a finish. Integer arithmetic only: a cycle or an overflow is a `PathError`. Also exported from `embedag::dag` (EMBEDAG-125).
+
 ## [0.2.0] - 2026-11-23
 
 ### Removed

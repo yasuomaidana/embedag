@@ -19,7 +19,7 @@ struct Sweep {
 }
 
 impl Sweep {
-    /// Starts a sweep of a non-empty `dag`; the returned set holds its roots.
+    /// Starts a sweep of `dag`; the returned set holds its roots.
     fn start<T: NodePayload>(dag: &MemoryDag<T>) -> (Self, Ready) {
         let node_count = dag.node_count();
         let mut in_degree = HashMap::with_capacity(node_count);
@@ -72,23 +72,36 @@ impl Sweep {
 /// Returns [`DagError::CycleDetected`] containing the cycle participant node indices if
 /// the graph is not acyclic.
 pub fn toposort<T: NodePayload>(dag: &MemoryDag<T>) -> Result<Vec<T::Key>, DagError> {
-    let node_count = dag.node_count();
-    if node_count == 0 {
-        return Ok(Vec::new());
-    }
+    let order = topological_indices(dag).map_err(|_| Sweep::cycle_error(dag))?;
+    Ok(order
+        .into_iter()
+        .map(|idx| dag.inner()[idx].key().clone())
+        .collect())
+}
 
+/// The order of [`toposort`] as arena indices.
+///
+/// # Errors
+/// When the graph has a cycle, returns the nodes the sweep could not reach. Each of them has at
+/// least one parent that is also in the list.
+pub(crate) fn topological_indices<T: NodePayload>(
+    dag: &MemoryDag<T>,
+) -> Result<Vec<NodeIndex>, Vec<NodeIndex>> {
     let (mut sweep, mut ready) = Sweep::start(dag);
-    let mut order = Vec::with_capacity(node_count);
+    let mut order = Vec::with_capacity(dag.node_count());
     while let Some((_sort_key, idx)) = ready.pop_first() {
-        order.push(dag.inner()[idx].key().clone());
+        order.push(idx);
         sweep.visit(dag, idx, &mut ready);
     }
 
-    if order.len() != node_count {
-        return Err(Sweep::cycle_error(dag));
+    if order.len() == dag.node_count() {
+        return Ok(order);
     }
-
-    Ok(order)
+    Err(dag
+        .inner()
+        .node_indices()
+        .filter(|idx| sweep.in_degree[idx] > 0)
+        .collect())
 }
 
 /// Groups nodes in `dag` into deterministic parallel execution levels.

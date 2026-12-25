@@ -26,7 +26,7 @@ embedag = { git = "https://github.com/yasuomaidana/embedag", default-features = 
 
 | Path | Feature | Re-exports |
 |---|---|---|
-| `embedag::dag` | `core` | `MemoryDag`, `DagError`, `toposort`, `levels`, `reverse_deps`, `critical_path`, `condense`, `strongly_connected_components`, `Condensation` |
+| `embedag::dag` | `core` | `MemoryDag`, `DagError`, `toposort`, `levels`, `reverse_deps`, `critical_path`, `longest_path`, `longest_path_with` (module 24), `condense`, `strongly_connected_components`, `Condensation` |
 | `embedag::dag::merkle` | `core` | `MerkleNode`, `Delta`, `diff` |
 | `embedag::matcher` | `matcher` | `Tree`, `AstMatcher`, `Matcher`, `SimilarityGraph` |
 
